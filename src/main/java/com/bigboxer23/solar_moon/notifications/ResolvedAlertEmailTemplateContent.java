@@ -23,7 +23,7 @@ public class ResolvedAlertEmailTemplateContent extends AlarmEmailTemplateContent
 			setSubject("🟢 RESOLVED: " + d.getDisplayName() + " no longer has active alerts");
 			StringBuilder builder = new StringBuilder("Alerts for your device, <b>" + d.getDisplayName() + "</b>");
 			if (!StringUtils.isEmpty(d.getSiteId())) {
-				builder.append(" (").append(d.getSite()).append(")");
+				builder.append(formatSite(d.getSite()));
 			}
 			builder.append(", have been resolved! <br/><br/>Our monitoring system has"
 					+ " indicates that your device has resumed responding and"
@@ -41,7 +41,7 @@ public class ResolvedAlertEmailTemplateContent extends AlarmEmailTemplateContent
 		alarmsToMail.forEach((a, d) -> {
 			builder.append("<br/><b>").append(d.getDisplayName()).append("</b>");
 			if (!StringUtils.isEmpty(d.getSiteId())) {
-				builder.append(" (").append(d.getSite()).append(")");
+				builder.append(formatSite(d.getSite()));
 			}
 		});
 		builder.append(" <br/><br/>Our monitoring system indicates that your devices have resumed"

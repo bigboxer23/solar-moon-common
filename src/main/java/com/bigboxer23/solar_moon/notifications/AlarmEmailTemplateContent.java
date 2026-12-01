@@ -64,10 +64,14 @@ public class AlarmEmailTemplateContent extends EmailTemplateContent implements I
 				+ " Team");
 	}
 
+	protected static String formatSite(String site) {
+		return " <span style='color:#9ca3af;font-weight:normal;'>" + site + "</span>";
+	}
+
 	private void fillInDeviceBody(StringBuilder builder, Alarm alarm, Device device) {
 		builder.append("<br/><b>").append(device.getDisplayName()).append("</b>");
 		if (!StringUtils.isEmpty(device.getSiteId())) {
-			builder.append(" (").append(device.getSite()).append(")");
+			builder.append(formatSite(device.getSite()));
 		}
 		builder.append("<br/><span style='padding-left:15px;'>")
 				.append(TimeUtils.formatUnixTimestampsInString(
