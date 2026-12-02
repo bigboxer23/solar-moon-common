@@ -91,6 +91,27 @@ public class IngestComponent implements MeterConstants {
 		return newTotal;
 	}
 
+	/**
+	 * Concurrent ingests of the same new device all derive the same id, so the conditional put in
+	 * the repository lets exactly one create it. Losers (and callers whose device-name lookup
+	 * missed an existing device due to GSI lag) re-read the winner by id.
+	 */
+	private Device addDevice(String customerId, String deviceName) {
+		log.warn("New device found, " + deviceName);
+		String id = getDeterministicDeviceId(customerId, deviceName);
+		Device device = IComponentRegistry.deviceComponent.addDevice(new Device(id, customerId, deviceName));
+		if (device != null) {
+			return device;
+		}
+		return IComponentRegistry.deviceComponent
+				.findDeviceByIdConsistent(id, customerId)
+				.orElse(null);
+	}
+
+	public static String getDeterministicDeviceId(String customerId, String deviceName) {
+		return TokenGenerator.generateDeterministicToken(customerId + ":" + deviceName);
+	}
+
 	public Device findDeviceFromDeviceName(String customerId, String deviceName) {
 		return findDeviceFromDeviceName(customerId, deviceName, false);
 	}
@@ -130,11 +151,7 @@ public class IngestComponent implements MeterConstants {
 					}
 					return Optional.empty();
 				})
-				.orElseGet(() -> {
-					log.warn("New device found, " + deviceName);
-					return IComponentRegistry.deviceComponent.addDevice(
-							new Device(TokenGenerator.generateNewToken(), customerId, deviceName));
-				});
+				.orElseGet(() -> addDevice(customerId, deviceName));
 		if (device != null) {
 			TransactionUtil.addDeviceId(device.getId(), device.getSiteId());
 		}

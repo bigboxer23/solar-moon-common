@@ -13,14 +13,18 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.core.pagination.sync.SdkIterable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbIndex;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
+import software.amazon.awssdk.enhanced.dynamodb.model.GetItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.PageIterable;
+import software.amazon.awssdk.enhanced.dynamodb.model.PutItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 
 @ExtendWith(MockitoExtension.class)
 public class DynamoDbDeviceRepositoryTest {
@@ -433,6 +437,54 @@ public class DynamoDbDeviceRepositoryTest {
 
 		assertFalse(result.isPresent());
 		verify(mockTable, never()).getItem(any(Device.class));
+	}
+
+	@Test
+	void testFindDeviceByIdConsistent_usesConsistentRead() {
+		Device expectedDevice = createDevice();
+		when(mockTable.getItem(any(GetItemEnhancedRequest.class))).thenReturn(expectedDevice);
+
+		Optional<Device> result = repository.findDeviceByIdConsistent(DEVICE_ID, CUSTOMER_ID);
+
+		assertTrue(result.isPresent());
+		ArgumentCaptor<GetItemEnhancedRequest> captor = ArgumentCaptor.forClass(GetItemEnhancedRequest.class);
+		verify(mockTable).getItem(captor.capture());
+		assertTrue(captor.getValue().consistentRead());
+		assertEquals(DEVICE_ID, captor.getValue().key().partitionKeyValue().s());
+		assertEquals(CUSTOMER_ID, captor.getValue().key().sortKeyValue().get().s());
+	}
+
+	@Test
+	void testFindDeviceByIdConsistent_withBlankId_returnsEmpty() {
+		assertFalse(repository.findDeviceByIdConsistent("", CUSTOMER_ID).isPresent());
+		verify(mockTable, never()).getItem(any(GetItemEnhancedRequest.class));
+	}
+
+	@SuppressWarnings("unchecked")
+	@Test
+	void testAdd_usesConditionalPut() {
+		Device device = createDevice();
+
+		Device result = repository.add(device);
+
+		assertSame(device, result);
+		assertTrue(device.getCreatedAt() > 0);
+		ArgumentCaptor<PutItemEnhancedRequest<Device>> captor = ArgumentCaptor.forClass(PutItemEnhancedRequest.class);
+		verify(mockTable).putItem(captor.capture());
+		assertEquals(
+				"attribute_not_exists(id)",
+				captor.getValue().conditionExpression().expression());
+		assertSame(device, captor.getValue().item());
+	}
+
+	@SuppressWarnings("unchecked")
+	@Test
+	void testAdd_existingIdReturnsNull() {
+		doThrow(ConditionalCheckFailedException.builder().message("exists").build())
+				.when(mockTable)
+				.putItem(any(PutItemEnhancedRequest.class));
+
+		assertNull(repository.add(createDevice()));
 	}
 
 	@Test

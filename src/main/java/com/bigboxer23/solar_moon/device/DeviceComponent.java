@@ -83,6 +83,10 @@ public class DeviceComponent {
 		return getRepository().findDeviceById(id, customerId);
 	}
 
+	public Optional<Device> findDeviceByIdConsistent(String id, String customerId) {
+		return getRepository().findDeviceByIdConsistent(id, customerId);
+	}
+
 	public boolean isValidAdd(Device device) {
 		return !StringUtils.isBlank(device.getClientId())
 				&& !StringUtils.isBlank(device.getDeviceName())

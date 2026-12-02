@@ -245,6 +245,49 @@ class IngestComponentTest {
 	}
 
 	@Test
+	void testFindDeviceFromDeviceName_newDeviceUsesDeterministicId() {
+		String customerId = "customer-1";
+		String deviceName = "NewDevice";
+		when(mockDeviceComponent.findDeviceByDeviceName(customerId, deviceName)).thenReturn(Optional.empty());
+		when(mockDeviceComponent.addDevice(any(Device.class))).thenAnswer(inv -> inv.getArgument(0));
+
+		Device first = component.findDeviceFromDeviceName(customerId, deviceName);
+		Device second = component.findDeviceFromDeviceName(customerId, deviceName);
+
+		assertEquals(IngestComponent.getDeterministicDeviceId(customerId, deviceName), first.getId());
+		assertEquals(first.getId(), second.getId());
+		assertNotEquals(first.getId(), IngestComponent.getDeterministicDeviceId("customer-2", deviceName));
+		assertNotEquals(first.getId(), IngestComponent.getDeterministicDeviceId(customerId, "OtherDevice"));
+	}
+
+	@Test
+	void testFindDeviceFromDeviceName_lostCreateRaceReturnsExistingDevice() {
+		String customerId = "customer-1";
+		String deviceName = "NewDevice";
+		String id = IngestComponent.getDeterministicDeviceId(customerId, deviceName);
+		Device existing = new Device(id, customerId, deviceName);
+		when(mockDeviceComponent.findDeviceByDeviceName(customerId, deviceName)).thenReturn(Optional.empty());
+		when(mockDeviceComponent.addDevice(any(Device.class))).thenReturn(null);
+		when(mockDeviceComponent.findDeviceByIdConsistent(id, customerId)).thenReturn(Optional.of(existing));
+
+		Device result = component.findDeviceFromDeviceName(customerId, deviceName);
+
+		assertSame(existing, result);
+	}
+
+	@Test
+	void testFindDeviceFromDeviceName_addRefusedAndNoExistingDevice() {
+		String customerId = "customer-1";
+		String deviceName = "NewDevice";
+		when(mockDeviceComponent.findDeviceByDeviceName(customerId, deviceName)).thenReturn(Optional.empty());
+		when(mockDeviceComponent.addDevice(any(Device.class))).thenReturn(null);
+		when(mockDeviceComponent.findDeviceByIdConsistent(anyString(), eq(customerId)))
+				.thenReturn(Optional.empty());
+
+		assertNull(component.findDeviceFromDeviceName(customerId, deviceName));
+	}
+
+	@Test
 	void testFindDeviceFromDeviceNameFuzzy_exactMatch() {
 		String customerId = "customer-1";
 		String deviceName = "TestDevice";
