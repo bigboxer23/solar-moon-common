@@ -7,8 +7,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
+import software.amazon.awssdk.enhanced.dynamodb.model.GetItemEnhancedRequest;
+import software.amazon.awssdk.enhanced.dynamodb.model.PutItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.utils.StringUtils;
 
 /**
@@ -143,6 +147,43 @@ public class DynamoDbDeviceRepository extends AuditableAbstractDynamodbRepositor
 			return Optional.empty();
 		}
 		return Optional.ofNullable(getTable().getItem(new Device(id, customerId)));
+	}
+
+	@Override
+	public Optional<Device> findDeviceByIdConsistent(String id, String customerId) {
+		if (StringUtils.isBlank(id) || StringUtils.isBlank(customerId)) {
+			return Optional.empty();
+		}
+		return Optional.ofNullable(getTable()
+				.getItem(GetItemEnhancedRequest.builder()
+						.key(Key.builder()
+								.partitionValue(id)
+								.sortValue(customerId)
+								.build())
+						.consistentRead(true)
+						.build()));
+	}
+
+	/**
+	 * Never overwrites: concurrent ingests that agree on a device's id race on the primary key
+	 * here, so only one of them creates it. The losers get null and should re-read.
+	 */
+	@Override
+	public Device add(Device device) {
+		device.markCreated();
+		try {
+			getTable()
+					.putItem(PutItemEnhancedRequest.builder(Device.class)
+							.item(device)
+							.conditionExpression(Expression.builder()
+									.expression("attribute_not_exists(id)")
+									.build())
+							.build());
+			return device;
+		} catch (ConditionalCheckFailedException e) {
+			log.warn(device.getClientId() + ":" + device.getId() + " already exists, not adding");
+			return null;
+		}
 	}
 
 	@Override

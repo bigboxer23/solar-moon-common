@@ -31,6 +31,8 @@ public interface DeviceRepository {
 
 	Optional<Device> findDeviceById(String id, String customerId);
 
+	Optional<Device> findDeviceByIdConsistent(String id, String customerId);
+
 	Device add(Device device);
 
 	Optional<Device> update(Device device);

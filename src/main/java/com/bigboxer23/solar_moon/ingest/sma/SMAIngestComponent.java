@@ -13,8 +13,11 @@ import com.bigboxer23.solar_moon.util.XMLUtil;
 import com.bigboxer23.solar_moon.web.TransactionUtil;
 import com.bigboxer23.utils.properties.PropertyUtils;
 import java.io.StringReader;
-import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -38,7 +41,7 @@ import software.amazon.awssdk.utils.StringUtils;
 /** */
 @Slf4j
 public class SMAIngestComponent implements ISMAIngestConstants {
-	private final SimpleDateFormat smaFtpFolderDateFormatter = new SimpleDateFormat("yyyyMMdd");
+	private static final DateTimeFormatter SMA_FTP_FOLDER_DATE_FORMATTER = DateTimeFormatter.ofPattern("uuuuMMdd");
 
 	private static final Pattern SERIAL_NUMBER_PATTERN = Pattern.compile("\\b\\d{9,10}\\b");
 
@@ -341,8 +344,10 @@ public class SMAIngestComponent implements ISMAIngestConstants {
 		}
 		String[] paths = path.split("/");
 		try {
-			return Optional.of(smaFtpFolderDateFormatter.parse(paths[paths.length - 1]));
-		} catch (ParseException e) {
+			return Optional.of(Date.from(LocalDate.parse(paths[paths.length - 1], SMA_FTP_FOLDER_DATE_FORMATTER)
+					.atStartOfDay(ZoneId.systemDefault())
+					.toInstant()));
+		} catch (DateTimeParseException e) {
 			log.info("cannot parse: " + path, e);
 		}
 		return Optional.empty();

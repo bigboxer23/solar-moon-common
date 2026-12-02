@@ -16,6 +16,9 @@ import com.bigboxer23.solar_moon.search.OpenSearchComponent;
 import java.lang.reflect.Field;
 import java.text.SimpleDateFormat;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -352,6 +355,33 @@ class SMAIngestComponentTest {
 		Optional<Date> result = component.getDateFromSMAS3Path("customer-id/invalid-date/file.xml");
 
 		assertTrue(result.isEmpty());
+	}
+
+	@Test
+	void testGetDateFromSMAS3Path_impossibleDate() {
+		assertTrue(
+				component.getDateFromSMAS3Path("customer-id/20251345/file.zip").isEmpty());
+	}
+
+	@Test
+	void testGetDateFromSMAS3Path_concurrentParsingReturnsCorrectDates() throws Exception {
+		ExecutorService executor = Executors.newFixedThreadPool(25);
+		try {
+			List<Future<Boolean>> results = new ArrayList<>();
+			for (int i = 0; i < 2000; i++) {
+				String folder = String.format("202608%02d", (i % 28) + 1);
+				results.add(executor.submit(() -> component
+						.getDateFromSMAS3Path("key/XML/2026/08/" + folder + "/120000.zip")
+						.map(date ->
+								new SimpleDateFormat("yyyyMMdd").format(date).equals(folder))
+						.orElse(false)));
+			}
+			for (Future<Boolean> result : results) {
+				assertTrue(result.get());
+			}
+		} finally {
+			executor.shutdownNow();
+		}
 	}
 
 	@Test

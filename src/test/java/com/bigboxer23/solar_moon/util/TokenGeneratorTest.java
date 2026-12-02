@@ -138,4 +138,26 @@ public class TokenGeneratorTest {
 
 		assertTrue(firstChars.size() > 10);
 	}
+
+	@Test
+	void testGenerateDeterministicToken_sameSeedSameToken() {
+		assertEquals(
+				TokenGenerator.generateDeterministicToken("customer:device"),
+				TokenGenerator.generateDeterministicToken("customer:device"));
+	}
+
+	@Test
+	void testGenerateDeterministicToken_differentSeedsDiffer() {
+		assertNotEquals(
+				TokenGenerator.generateDeterministicToken("customer:device1"),
+				TokenGenerator.generateDeterministicToken("customer:device2"));
+	}
+
+	@Test
+	void testGenerateDeterministicToken_matchesRandomTokenFormat() {
+		String token = TokenGenerator.generateDeterministicToken("customer:device");
+
+		assertEquals(TokenGenerator.generateNewToken().length(), token.length());
+		assertTrue(token.matches("[A-Za-z0-9_-]+"));
+	}
 }
