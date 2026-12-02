@@ -65,7 +65,7 @@ public class AlarmEmailTemplateContent extends EmailTemplateContent implements I
 	}
 
 	protected static String formatSite(String site) {
-		return " <span style='color:#9ca3af;font-weight:normal;'>" + site + "</span>";
+		return " <span style='color:#6b7280;font-weight:normal;'>" + site + "</span>";
 	}
 
 	private void fillInDeviceBody(StringBuilder builder, Alarm alarm, Device device) {
