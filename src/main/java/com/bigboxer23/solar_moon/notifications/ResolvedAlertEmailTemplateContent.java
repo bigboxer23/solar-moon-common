@@ -38,7 +38,8 @@ public class ResolvedAlertEmailTemplateContent extends AlarmEmailTemplateContent
 		super.multipleDevices();
 		setSubject("🟢 RESOLVED: Alerts for your solar energy devices have resolved");
 		StringBuilder builder = new StringBuilder("Alerts for the following devices have resolved:<br/>");
-		alarmsToMail.forEach((a, d) -> {
+		getSortedAlarmsToMail().forEach(e -> {
+			Device d = e.getValue();
 			builder.append("<br/><b>").append(d.getDisplayName()).append("</b>");
 			if (!StringUtils.isEmpty(d.getSiteId())) {
 				builder.append(formatSite(d.getSite()));
