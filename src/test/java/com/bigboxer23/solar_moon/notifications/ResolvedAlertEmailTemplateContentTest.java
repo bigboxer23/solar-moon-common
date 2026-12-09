@@ -219,6 +219,42 @@ public class ResolvedAlertEmailTemplateContentTest {
 		assertFalse(content.getBodyContent2().contains("contact our support team"));
 	}
 
+	@Test
+	public void testMultipleDevices_sortedBySiteThenNameCaseInsensitive() {
+		Customer customer = createCustomer("Sort Tester", "sort@example.com");
+		Device southZeta = createSortDevice("device-1", "zeta inverter", "South Campus");
+		Device northBeta = createSortDevice("device-2", "Beta Inverter", "north campus");
+		Device southAlpha = createSortDevice("device-3", "Alpha Inverter", "south campus");
+		Device northAlpha = createSortDevice("device-4", "alpha inverter", "North Campus");
+		Device noSite = createSortDevice("device-5", "Aardvark Meter", null);
+
+		when(mockCustomerComponent.findCustomerByCustomerId(CUSTOMER_ID)).thenReturn(Optional.of(customer));
+		for (Device device : List.of(southZeta, northBeta, southAlpha, northAlpha, noSite)) {
+			when(mockDeviceComponent.findDeviceById(eq(device.getId()), eq(CUSTOMER_ID)))
+					.thenReturn(Optional.of(device));
+		}
+
+		List<Alarm> alarms = Arrays.asList(
+				createAlarm("device-1", "Alarm 1"),
+				createAlarm("device-2", "Alarm 2"),
+				createAlarm("device-3", "Alarm 3"),
+				createAlarm("device-4", "Alarm 4"),
+				createAlarm("device-5", "Alarm 5"));
+		ResolvedAlertEmailTemplateContent content = new ResolvedAlertEmailTemplateContent(CUSTOMER_ID, alarms);
+
+		String body = content.getBodyContent1();
+		int northAlphaIndex = body.indexOf("alpha inverter");
+		int northBetaIndex = body.indexOf("Beta Inverter");
+		int southAlphaIndex = body.indexOf("Alpha Inverter");
+		int southZetaIndex = body.indexOf("zeta inverter");
+		int noSiteIndex = body.indexOf("Aardvark Meter");
+		assertTrue(northAlphaIndex >= 0);
+		assertTrue(northAlphaIndex < northBetaIndex);
+		assertTrue(northBetaIndex < southAlphaIndex);
+		assertTrue(southAlphaIndex < southZetaIndex);
+		assertTrue(southZetaIndex < noSiteIndex);
+	}
+
 	private void injectMocks(CustomerComponent customerComponent, DeviceComponent deviceComponent) throws Exception {
 		originalCustomerComponent = IComponentRegistry.customerComponent;
 		originalDeviceComponent = IComponentRegistry.deviceComponent;
@@ -253,6 +289,14 @@ public class ResolvedAlertEmailTemplateContentTest {
 		device.setName(name);
 		device.setNotificationsDisabled(notificationsDisabled);
 		device.setVirtual(false);
+		return device;
+	}
+
+	private Device createSortDevice(String id, String name, String site) {
+		Device device = createDevice(name, false);
+		device.setId(id);
+		device.setSite(site);
+		device.setSiteId(site == null ? null : "id-" + site);
 		return device;
 	}
 

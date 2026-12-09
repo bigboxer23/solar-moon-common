@@ -8,6 +8,7 @@ import com.bigboxer23.solar_moon.util.TimeUtils;
 import com.bigboxer23.solar_moon.web.TransactionUtil;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +69,16 @@ public class AlarmEmailTemplateContent extends EmailTemplateContent implements I
 		return " <span style='color:#6b7280;font-weight:normal;font-size:12px;'>" + site + "</span>";
 	}
 
+	private static final Comparator<Device> SITE_THEN_NAME = Comparator.comparing(
+					Device::getSite, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+			.thenComparing(Device::getDisplayName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+
+	protected List<Map.Entry<Alarm, Device>> getSortedAlarmsToMail() {
+		return alarmsToMail.entrySet().stream()
+				.sorted(Map.Entry.comparingByValue(SITE_THEN_NAME))
+				.toList();
+	}
+
 	private void fillInDeviceBody(StringBuilder builder, Alarm alarm, Device device) {
 		builder.append("<br/><b>").append(device.getDisplayName()).append("</b>");
 		if (!StringUtils.isEmpty(device.getSiteId())) {
@@ -100,7 +111,7 @@ public class AlarmEmailTemplateContent extends EmailTemplateContent implements I
 		setSubject("🚨 ALERT: issue with " + alarmsToMail.size() + " of your solar energy devices");
 		setLink("/alerts");
 		StringBuilder builder = new StringBuilder("There may be an issue with some of your devices:<br/>");
-		alarmsToMail.forEach((a, d) -> fillInDeviceBody(builder, a, d));
+		getSortedAlarmsToMail().forEach(e -> fillInDeviceBody(builder, e.getKey(), e.getValue()));
 		builder.append("<br/><br/>Our monitoring system has indicated that your devices have stopped"
 				+ " responding or are not generating power as expected. Please click the link"
 				+ " below to see more detailed information.");
