@@ -66,7 +66,7 @@ public class AlarmEmailTemplateContent extends EmailTemplateContent implements I
 	}
 
 	protected static String formatSite(String site) {
-		return " <span style='color:#6b7280;font-weight:normal;font-size:12px;'>" + site + "</span>";
+		return " <span class='site-name' style='color:#6b7280;font-weight:normal;font-size:12px;'>" + site + "</span>";
 	}
 
 	private static final Comparator<Device> SITE_THEN_NAME = Comparator.comparing(
